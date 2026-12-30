@@ -476,6 +476,9 @@ class model_galaxy(object):
         em_lines = np.zeros(config.line_wavs.shape)
 
         if self.nebular:
+            # velshift can be a fitted parameter: move the lines to it.
+            self.nebular.update(model_comp["nebular"].get("velshift", 0.))
+
             grid = np.copy(self.sfh.ceh.grid)
 
             if "metallicity" in list(model_comp["nebular"]):
@@ -568,6 +571,8 @@ class model_galaxy(object):
 
         # Add dust emission if both attenuation and emission are specified
         if self.dust_atten and self.dust_emission:
+            # DC22 depends on redshift (the CMB), which can be fitted.
+            self.dust_emission.redshift = model_comp["redshift"]
             self.dust_spectrum = dust_flux * self.dust_emission.spectrum(
                 model_comp["dust_emission"])
             spectrum += self.dust_spectrum

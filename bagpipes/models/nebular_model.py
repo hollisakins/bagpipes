@@ -55,14 +55,45 @@ class nebular(object):
                                                       left=0, right=0)
 
         # Add the nebular lines to the resampled nebular continuum grid.
+        self._line_pixels = np.zeros(0, dtype=int)
+        self._continuum_at_line_pixels = comb_grid[self._line_pixels]
+        self._add_lines(comb_grid, line_grid)
+
+        return comb_grid, line_grid
+
+    def _add_lines(self, comb_grid, line_grid):
+        """ Puts the continuum back at the pixels that hold lines, then
+        adds the lines at the pixels of the current velshift. The
+        continuum under the lines is kept so that a change of velshift
+        gives exactly the grid a new model would build. """
+
+        comb_grid[self._line_pixels] = self._continuum_at_line_pixels
+
+        pixels = []
         for i in range(config.line_wavs.shape[0]):
             line_wav_shift = config.line_wavs[i]*(1+(self.velshift/(3*10**5)))
             ind = np.abs(self.wavelengths - line_wav_shift).argmin()
             if ind != 0 and ind != self.wavelengths.shape[0]-1:
+                pixels.append(ind)
+            else:
+                pixels.append(-1)
+
+        self._line_pixels = np.unique([ind for ind in pixels if ind >= 0])
+        self._continuum_at_line_pixels = np.copy(comb_grid[self._line_pixels])
+
+        for i, ind in enumerate(pixels):
+            if ind >= 0:
                 width = (self.wavelengths[ind+1] - self.wavelengths[ind-1])/2
                 comb_grid[ind, :, :, :] += line_grid[i, :, :, :]/width
 
-        return comb_grid, line_grid
+    def update(self, velshift):
+        """ Moves the lines to a new velshift. A fit that samples
+        velshift calls this at every draw; before it existed the lines
+        stayed where the first draw put them. """
+
+        if velshift != self.velshift:
+            self.velshift = velshift
+            self._add_lines(self.combined_grid, self.line_grid)
 
     def spectrum(self, sfh_ceh, t_bc, logU):
         """ Obtain a 1D spectrum for a given star-formation and
